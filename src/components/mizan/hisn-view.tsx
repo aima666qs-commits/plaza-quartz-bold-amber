@@ -200,7 +200,7 @@ function ChapterRow({
     <button type="button" className="hisn-row" onClick={() => onOpen(chapter.id)} data-go={`hisn-${chapter.id}`}>
       <span className="w-8 shrink-0 text-[11px] tabular-nums text-[var(--muted)]">{chapter.id}</span>
       <span className="min-w-0 flex-1">
-        <span className="ayah-ar block truncate text-right text-lg" lang="ar">
+        <span className="ayah-ar block line-clamp-2 break-words text-right text-lg" lang="ar">
           {chapter.titleAr}
         </span>
         {title ? (
@@ -315,7 +315,7 @@ function HisnHome({ book }: { book: HisnBook }) {
                 <button key={c.id} type="button" className="hisn-row" onClick={() => setStored(c.id)} data-go={`hisn-fav-${c.id}`}>
                   <Heart className="size-4 shrink-0 fill-[var(--accent)] text-[var(--accent)]" />
                   <span className="min-w-0 flex-1">
-                    <span className="ayah-ar block truncate text-right text-base" lang="ar">
+                    <span className="ayah-ar block line-clamp-2 break-words text-right text-base" lang="ar">
                       {c.titleAr}
                     </span>
                     <span className="block truncate text-[11px] text-[var(--muted)]">{chapterTitle(c, locale)}</span>

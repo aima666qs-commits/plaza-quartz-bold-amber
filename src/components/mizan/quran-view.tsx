@@ -174,7 +174,7 @@ function MushafView() {
                     s.n === surah ? "bg-[var(--surface)] text-[var(--accent)]" : "hover:bg-[var(--bg-elev)]",
                   )}
                 >
-                  <span className="truncate">
+                  <span className="min-w-0 break-words py-1 leading-snug">
                     {s.n}. {s.ru}
                   </span>
                   <span className="ms-2 shrink-0" lang="ar">
@@ -368,8 +368,8 @@ function MushafView() {
               type="button"
               onClick={() => {
                 setReciter(r.id);
-                const first = reciterSurahs(r)?.[0];
-                if (first) setRef(first, 1);
+                const list = reciterSurahs(r);
+                if (list?.length && !list.includes(surah)) setRef(list[0], 1);
               }}
               className={cn(
                 "skin inline-flex min-h-11 shrink-0 flex-col items-start justify-center rounded-2xl px-3 py-2 text-left text-xs",

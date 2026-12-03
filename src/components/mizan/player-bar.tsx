@@ -101,7 +101,7 @@ export function PlayerBar() {
           <SkipForward className="size-4" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">
+          <p className="line-clamp-2 break-words text-sm font-medium leading-snug">
             {meta.ru} {surah}:{ayah}
           </p>
           <p className="truncate text-[11px] text-[var(--muted)]">
