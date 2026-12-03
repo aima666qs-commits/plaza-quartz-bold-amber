@@ -43,6 +43,8 @@ function ThemeApplier() {
     root.dir = "ltr";
     root.dataset.motion = settings.reducedMotion ? "off" : "on";
     root.dataset.shadow = theme.shadow;
+    if (theme.shine) root.dataset.shine = theme.shine;
+    else delete root.dataset.shine;
     root.dataset.tap = settings.largeTap ? "large" : "normal";
     root.dataset.contrast = settings.highContrast ? "high" : "normal";
     root.dataset.home = settings.homeSize;
@@ -109,6 +111,72 @@ function goHome() {
   useMizan.getState().resetToHome();
 }
 
+/*
+ * Системная кнопка «Назад» (браузер, Android WebView). Пока открыт любой
+ * внутренний экран, в истории лежит одна запись-«ступенька»: системное «Назад»
+ * снимает её и делает тот же шаг, что и кнопка «Назад» в шапке.
+ */
+let backSentinel = false;
+let ignoreNextPop = false;
+let suppressHashUntil = 0;
+
+function isDeep(): boolean {
+  const m = useMizan.getState();
+  const q = useQuran.getState();
+  const l = useLearn.getState();
+  return (
+    m.settingsOpen ||
+    m.houseHadith != null ||
+    m.houseRoom != null ||
+    q.tafsirOn ||
+    l.course != null ||
+    Boolean(l.lane) ||
+    m.appTab !== "home"
+  );
+}
+
+let syncQueued = false;
+
+/* Сверяем «ступеньку» не на каждом промежуточном set(), а после того, как
+ * все изменения одного нажатия применились (иначе закрыть настройки + открыть
+ * вкладку = лишний шаг назад). */
+function scheduleBackSync() {
+  if (typeof window === "undefined" || syncQueued) return;
+  syncQueued = true;
+  window.setTimeout(() => {
+    syncQueued = false;
+    syncBackStack();
+  }, 0);
+}
+
+function syncBackStack() {
+  if (typeof window === "undefined") return;
+  if (ignoreNextPop) return; // ждём завершения собственного history.back()
+  const deep = isDeep();
+  if (deep && !backSentinel) {
+    backSentinel = true;
+    history.pushState({ mzBack: 1 }, "", location.href);
+  } else if (!deep && backSentinel) {
+    backSentinel = false;
+    ignoreNextPop = true;
+    suppressHashUntil = Date.now() + 600;
+    history.back();
+  }
+}
+
+function onSystemBack() {
+  suppressHashUntil = Date.now() + 600;
+  if (ignoreNextPop) {
+    ignoreNextPop = false;
+    if (!isDeep()) history.replaceState(null, "", "#home");
+    else syncBackStack();
+    return;
+  }
+  backSentinel = false;
+  if (isDeep()) goBack();
+  syncBackStack();
+}
+
 function goBack() {
   const m = useMizan.getState();
   const q = useQuran.getState();
@@ -141,6 +209,10 @@ function goBack() {
     l.setLane(null);
     return;
   }
+  if (m.appTab === "hisn" && m.hisnChapterId != null) {
+    m.setHisnChapter(null);
+    return;
+  }
   if (m.appTab !== "home") {
     m.setAppTab("home");
     return;
@@ -159,7 +231,7 @@ function Header({ grown, onHome, onGrow }: { grown: boolean; onHome: () => void;
   const setCabinet = useMizan((s) => s.setCabinetOpen);
   const back = tab !== "home" || room || tafsirOn || course || Boolean(lane);
   return (
-    <header className="app-header relative z-20 flex min-h-16 items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top)]">
+    <header className="app-header app-header-sticky z-20 flex min-h-16 items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top)]">
       {back ? (
         <button type="button" className="settings-gear" onClick={goBack} aria-label="Назад" data-go="back">
           <ChevronLeft className="size-5" />
@@ -220,6 +292,10 @@ function BottomNav({ onPick }: { onPick?: () => void }) {
               <Tap
                 onClick={() => {
                   onPick?.();
+                  const m = useMizan.getState();
+                  if (m.settingsOpen) m.setSettingsOpen(false);
+                  if (m.cabinetOpen) m.setCabinetOpen(false);
+                  if (t.id !== "quran" && useQuran.getState().tafsirOn) useQuran.getState().closeTafsir();
                   setTab(t.id);
                 }}
                 data-go={`tab-${t.id}`}
@@ -310,8 +386,14 @@ export function MizanApp() {
       if (!st.keepLastTab && st.startTab && st.startTab !== "home") useMizan.getState().setAppTab(st.startTab);
       else if (!st.keepLastTab) useMizan.getState().setAppTab(st.startTab);
     }
-    const onHash = () => parseHash();
+    const onHash = () => {
+      if (Date.now() < suppressHashUntil) return;
+      parseHash();
+    };
     window.addEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onSystemBack);
+    const unsubs = [useMizan.subscribe(scheduleBackSync), useQuran.subscribe(scheduleBackSync), useLearn.subscribe(scheduleBackSync)];
+    scheduleBackSync();
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type === "OPEN" && typeof e.data.url === "string") {
         const hash = String(e.data.url).split("#")[1];
@@ -329,6 +411,8 @@ export function MizanApp() {
     if (st.sabrNotify) void startSabrDaily(st.sabrHour);
     return () => {
       window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("popstate", onSystemBack);
+      unsubs.forEach((u) => u());
       navigator.serviceWorker?.removeEventListener("message", onMsg);
     };
   }, []);

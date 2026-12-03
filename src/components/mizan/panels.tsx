@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Bookmark, ChevronLeft, Download, Heart, Pause, Printer, RotateCcw, Table2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { Field, Select, TextInput } from "@/components/ui/field.tsx";
@@ -863,14 +863,17 @@ function DesignGallery() {
   const revert = useMizan((s) => s.revertTheme);
   const toggleFav = useMizan((s) => s.toggleFavorite);
   const [q, setQ] = useState("");
-  const [mode, setMode] = useState<"all" | "light" | "dark">("all");
+  const [mode, setMode] = useState<"all" | "light" | "dark" | "shine">("all");
   const currentId = preview ?? settings.themeId;
   const list = useMemo(() => {
-    return THEMES.filter((t) => {
-      if (mode !== "all" && t.mode !== mode) return false;
-      if (q && !`${t.name} ${t.nameRu} ${t.notes}`.toLowerCase().includes(q.toLowerCase())) return false;
+    const out = THEMES.filter((t) => {
+      if (mode === "shine" && !t.shine) return false;
+      if ((mode === "light" || mode === "dark") && t.mode !== mode) return false;
+      if (q && !`${t.name} ${t.nameRu} ${t.notes} ${t.shine ? "блеск блестящие" : ""}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
+    // Блестящие темы — первыми, остальные в прежнем порядке.
+    return [...out.filter((t) => t.shine), ...out.filter((t) => !t.shine)];
   }, [q, mode]);
   return (
     <div className="theme-gallery">
@@ -883,6 +886,7 @@ function DesignGallery() {
         <Field label="Светлый или тёмный">
           <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
             <option value="all">Все</option>
+            <option value="shine">Блестящие ✦</option>
             <option value="dark">Тёмные</option>
             <option value="light">Светлые</option>
           </Select>
@@ -900,9 +904,14 @@ function DesignGallery() {
             className={cn(
               "theme-swatch text-left",
               currentId === t.id ? "is-on" : "",
+              t.shine ? "theme-swatch-shine" : "",
             )}
             data-go={`theme-${t.id}`}
+            data-swatch-shine={t.shine || undefined}
             style={{
+              ...(t.shine
+                ? ({ "--shine-deep": t.tokens["--shine-deep"], "--shine-mid": t.tokens["--shine-mid"], "--shine-hi": t.tokens["--shine-hi"] } as CSSProperties)
+                : {}),
               background: PLATE[t.id]
                 ? `linear-gradient(180deg, ${t.mode === "light" ? "rgb(255 250 240 / 12%)" : "rgb(0 0 0 / 18%)"}, ${t.mode === "light" ? "rgb(255 248 236 / 48%)" : "rgb(0 0 0 / 55%)"}), url(${PLATE[t.id]}) center/cover`
                 : t.tokens["--bg"],
@@ -917,7 +926,15 @@ function DesignGallery() {
                 <div className="mt-2 h-6 rounded-md" style={{ background: t.tokens["--bg-elev"] }} />
               </div>
             </div>
-            <p className="text-sm font-medium">{t.nameRu}</p>
+            {t.shine ? (
+              <p className="swatch-shine-ar" lang="ar" dir="rtl">
+                بِسْمِ ٱللَّهِ
+              </p>
+            ) : null}
+            <p className="text-sm font-medium">
+              {t.nameRu}
+              {t.shine ? <span className="swatch-shine-badge">✦ блеск</span> : null}
+            </p>
             <p className="text-[11px] opacity-80">{t.notes}</p>
           </button>
         ))}
