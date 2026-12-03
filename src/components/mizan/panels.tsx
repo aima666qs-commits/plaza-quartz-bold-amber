@@ -908,6 +908,7 @@ function DesignGallery() {
             )}
             data-go={`theme-${t.id}`}
             data-swatch-shine={t.shine || undefined}
+            data-swatch-mode={t.shine ? t.mode : undefined}
             style={{
               ...(t.shine
                 ? ({ "--shine-deep": t.tokens["--shine-deep"], "--shine-mid": t.tokens["--shine-mid"], "--shine-hi": t.tokens["--shine-hi"] } as CSSProperties)
